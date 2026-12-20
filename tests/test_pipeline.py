@@ -76,6 +76,28 @@ def test_empty_dataset(tmp_path: Path) -> None:
     assert report.images == report.failed_files == []
 
 
+def test_missing_directory_is_a_scan_error(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        reporting.analyze_dataset(tmp_path / "missing")
+
+
+def test_mixed_batch_counts_only_distinct_content_for_similarity(tmp_path: Path) -> None:
+    from evaluate_phash import pattern
+
+    original = pattern(13)
+    original.save(tmp_path / "a.png")
+    copyfile(tmp_path / "a.png", tmp_path / "b.png")
+    (tmp_path / "c.png").write_bytes(b"corrupt")
+    original.save(tmp_path / "d.bmp")
+
+    report = reporting.analyze_dataset(tmp_path)
+    assert (report.candidate_count, report.image_count, report.failed_file_count) == (4, 3, 1)
+    assert report.failed_files[0].filename == "c.png"
+    assert [image.duplicate for image in report.images] == [False, True, False]
+    assert report.duplicate_count == report.near_duplicate_count == 1
+    assert report.formats == {"PNG": 2, "BMP": 1}
+
+
 @pytest.mark.parametrize("size", [(31, 64), (64, 31)])
 def test_low_resolution(tmp_path: Path, size: tuple[int, int]) -> None:
     with Image.new("L", size) as image:

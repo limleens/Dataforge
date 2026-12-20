@@ -9,6 +9,7 @@ from PIL import Image, UnidentifiedImageError
 
 from src.deduplication import hash_file, is_duplicate
 from src.ingestion import ImageMetadata, read_image, scan_images
+from src.perceptual import matches, threshold
 from src.validation import quality_issues
 
 
@@ -45,9 +46,12 @@ class DatasetReport:
     failed_file_count: int
     images: list[ImageResult]
     failed_files: list[FileFailure]
+    phash_threshold: int
+    near_duplicate_count: int
 
 
-def analyze_dataset(directory: Path, min_resolution: int = 64) -> DatasetReport:
+def analyze_dataset(directory: Path, min_resolution: int = 64, *,
+                    max_pixels: int | None = None) -> DatasetReport:
     """Process each candidate independently and aggregate its results."""
     if min_resolution < 1:
         raise ValueError("Minimum resolution must be at least 1 pixel.")
@@ -58,7 +62,7 @@ def analyze_dataset(directory: Path, min_resolution: int = 64) -> DatasetReport:
 
     for path in candidates:
         try:
-            metadata = read_image(path)
+            metadata = read_image(path, max_pixels=max_pixels)
             digest = hash_file(path)
         except FileNotFoundError as error:
             failures.append(FileFailure(path.name, "missing_file", str(error)))
@@ -74,7 +78,11 @@ def analyze_dataset(directory: Path, min_resolution: int = 64) -> DatasetReport:
                 issues=quality_issues(metadata, min_resolution),
             ))
 
+    maximum = threshold()
+    representatives = ((i, img.phash) for i, img in enumerate(images) if not img.duplicate)
     return DatasetReport(
+        phash_threshold=maximum,
+        near_duplicate_count=sum(1 for _ in matches(representatives, maximum)),
         dataset_directory=str(directory.resolve()),
         min_resolution=min_resolution,
         candidate_count=len(candidates),

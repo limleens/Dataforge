@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from src.perceptual import perceptual_hash
+
 # Include these even when no installed Pillow decoder registers them.
 EXTRA_IMAGE_EXTENSIONS = {".avif", ".heic", ".heif", ".jxl", ".raw", ".svg"}
 
@@ -20,6 +22,7 @@ class ImageMetadata:
     colour_mode: str
     file_size_bytes: int
     pixel_count: int
+    phash: str
 
 
 def scan_images(directory: Path) -> list[Path]:
@@ -32,11 +35,17 @@ def scan_images(directory: Path) -> list[Path]:
     )
 
 
-def read_image(path: Path) -> ImageMetadata:
+class PixelLimitExceeded(Exception):
+    """An upload exceeds the configured first-frame pixel budget."""
+
+
+def read_image(path: Path, *, max_pixels: int | None = None) -> ImageMetadata:
     """Verify the file and fully decode its first frame."""
     with path.open("rb") as source:
         file_size = path.stat().st_size
         with Image.open(source) as image:
+            if max_pixels is not None and image.width * image.height > max_pixels:
+                raise PixelLimitExceeded
             image.verify()
         source.seek(0)
         with Image.open(source) as image:
@@ -50,4 +59,5 @@ def read_image(path: Path) -> ImageMetadata:
                 colour_mode=image.mode,
                 file_size_bytes=file_size,
                 pixel_count=width * height,
+                phash=perceptual_hash(image),
             )

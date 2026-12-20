@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 quality_report.json
+.env
+.env.*
+!.env.example
+.ruff_cache/
