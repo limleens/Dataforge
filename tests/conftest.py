@@ -14,6 +14,8 @@ from psycopg import sql
 ROOT = Path(__file__).resolve().parents[1]
 # Unit tests must never inherit a local service connection, even from the shell.
 for key in list(os.environ):
+    if key in ("DF_READER_KEY","DF_EDITOR_KEY","CLIP_REVISION"):
+        del os.environ[key]
     if key.startswith(("POSTGRES_", "MINIO_")):
         del os.environ[key]
 os.environ["PYTHON_DOTENV_DISABLED"] = "1"
@@ -72,7 +74,7 @@ def services():
             "MINIO_BUCKET": project,
         }
     finally:
-        compose("down", "--volumes")
+        compose("down")
 
 
 @pytest.fixture

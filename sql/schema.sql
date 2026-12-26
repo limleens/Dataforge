@@ -95,4 +95,30 @@ CREATE TABLE IF NOT EXISTS near_duplicates (
     FOREIGN KEY (run_id, image_id_a) REFERENCES images(run_id, id),
     FOREIGN KEY (run_id, image_id_b) REFERENCES images(run_id, id)
 );
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS image_embeddings (
+    image_id bigint NOT NULL REFERENCES images(id) ON DELETE CASCADE,
+    model_name text NOT NULL CHECK (model_name ~ '[^[:space:]]'),
+    model_version text NOT NULL CHECK (model_version ~ '[^[:space:]]'),
+    embedding vector(512) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (image_id, model_name, model_version)
+);
+
+CREATE TABLE IF NOT EXISTS snapshots (
+    run_id bigint PRIMARY KEY REFERENCES ingestion_runs(id),
+    published_at timestamptz NOT NULL DEFAULT now(),
+    manifest jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS access_log (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at_time timestamptz DEFAULT now(),
+    actor text,
+    method text,
+    route text,
+    status integer
+);
 COMMIT;

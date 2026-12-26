@@ -9,10 +9,13 @@ from psycopg.rows import dict_row
 
 from src.api_models import Dataset, Failure, Health, Image, NearDuplicate, Report, Run, RunStatus
 from src.database import get_connection
+from src.governance import guard, router as catalog_router
 from src.uploads import router
 
 app = FastAPI(title="DataForge")
 app.include_router(router)
+app.include_router(catalog_router)
+app.middleware("http")(guard)
 ResourceId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=2**63 - 1)]

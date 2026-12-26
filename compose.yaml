@@ -12,6 +12,8 @@ services:
     build: .
     environment:
       PHASH_MAX_DISTANCE: ${PHASH_MAX_DISTANCE:-5}
+
+      CLIP_REVISION: ${CLIP_REVISION:-}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER}
@@ -41,8 +43,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:17
-    container_name: dataforge-postgres
+    image: pgvector/pgvector:pg17
 
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
