@@ -7,3 +7,4 @@ quality_report.json
 .env.*
 !.env.example
 .ruff_cache/
+*.dump

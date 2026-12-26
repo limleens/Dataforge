@@ -98,10 +98,15 @@ def test_worker_resume_and_threshold(db, samples, monkeypatch):
 
 def test_repeat_migration(db, samples, tmp_path):
     save_report(analyze_dataset(tmp_path), "legacy")
-    db.execute("DROP TABLE near_duplicates")
-    db.execute("ALTER TABLE images DROP COLUMN id, DROP COLUMN phash")
-    db.execute("ALTER TABLE ingestion_runs DROP COLUMN phash_threshold")
-    sql = (Path(__file__).resolve().parents[1] / "sql/003_phash.sql").read_text()
-    for _ in range(2):
-        db.execute(sql)
+    db.execute("CREATE SCHEMA legacy")
+    db.execute("CREATE TABLE legacy.images AS SELECT run_id, filename FROM images")
+    db.execute("CREATE TABLE legacy.ingestion_runs AS SELECT id FROM ingestion_runs")
+    db.execute("ALTER TABLE legacy.ingestion_runs ADD PRIMARY KEY (id)")
+    db.execute("SET search_path TO legacy, public")
+    directory = Path(__file__).resolve().parents[1] / "sql"
+    for name in ("003_phash.sql", "004_image_embeddings.sql", "005_catalog.sql"):
+        for _ in range(2):
+            db.execute((directory / name).read_text())
     assert db.execute("SELECT count(DISTINCT id), count(phash) FROM images").fetchone() == (6, 0)
+    for table in ("image_embeddings", "snapshots", "access_log"):
+        assert db.execute("SELECT to_regclass(%s)", ("legacy." + table,)).fetchone()[0]

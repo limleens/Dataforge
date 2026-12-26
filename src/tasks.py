@@ -45,3 +45,9 @@ def ingest(self, run_id):
             logger.error(json.dumps(dict(fields, event="failure_update_unavailable")))
         raise RuntimeError("Ingestion failed") from None
     logger.info(json.dumps(dict(fields, event="task_finished")))
+
+
+@app.task
+def build_index(run_id):
+    from src.catalog import index_run
+    return index_run(run_id)
